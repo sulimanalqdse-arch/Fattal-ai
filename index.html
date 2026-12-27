@@ -1,0 +1,92 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فتّال AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:white;font-family:Arial,sans-serif}
+main{max-width:650px;margin:auto;padding:22px}
+h1{text-align:center;color:#91adff;font-size:30px}
+header{text-align:center;color:#cbd5e1;margin-bottom:20px}
+#chat{height:60vh;overflow:auto;background:#1e293b;border-radius:18px;padding:14px}
+.msg{padding:13px;margin:10px 0;border-radius:13px;line-height:1.8;white-space:pre-wrap}
+.bot{background:#334155}
+.me{background:#344d86}
+textarea{width:100%;margin-top:12px;padding:15px;border-radius:12px;font-size:17px;min-height:65px;resize:vertical}
+button{padding:13px 18px;border:0;border-radius:12px;margin:7px 3px;font-size:16px;background:#668cff;color:white}
+button:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<main>
+<h1>🤖 فتّال AI</h1>
+<header>مساعدك الذكي باللغة العربية</header>
+<div id="chat">
+<div class="msg bot">أهلاً بك! أنا فتّال، اسألني ما تريد وسأحاول مساعدتك.</div>
+</div>
+<textarea id="q" placeholder="اكتب سؤالك هنا..."></textarea>
+<button id="send" onclick="send()">إرسال</button>
+<button onclick="listen()">🎤 تحدث</button>
+<button onclick="readLast()">🔊 استمع للرد</button>
+</main>
+<script>
+let lastReply="";
+function add(text,type){
+ const el=document.createElement("div");
+ el.className="msg "+type;
+ el.textContent=text;
+ const chat=document.getElementById("chat");
+ chat.appendChild(el);
+ chat.scrollTop=chat.scrollHeight;
+ return el;
+}
+async function send(){
+ const input=document.getElementById("q");
+ const question=input.value.trim();
+ if(!question)return;
+ input.value="";
+ add(question,"me");
+ const loading=add("جاري التفكير...","bot");
+ const btn=document.getElementById("send");
+ btn.disabled=true;
+ try{
+  const response=await fetch("/api/chat",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({message:question})
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error||"تعذر الاتصال");
+  lastReply=data.reply||"لم يصل رد.";
+  loading.textContent=lastReply;
+ }catch(error){
+  loading.textContent="تعذر الحصول على رد: "+error.message;
+ }finally{
+  btn.disabled=false;
+ }
+}
+function listen(){
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Recognition){alert("التحدث غير مدعوم في هذا المتصفح");return;}
+ const recognition=new Recognition();
+ recognition.lang="ar-SA";
+ recognition.onresult=e=>{
+  document.getElementById("q").value=e.results[0][0].transcript;
+ };
+ recognition.start();
+}
+function readLast(){
+ if(!lastReply){alert("لا يوجد رد للاستماع إليه بعد");return;}
+ const speech=new SpeechSynthesisUtterance(lastReply);
+ speech.lang="ar-SA";
+ speechSynthesis.speak(speech);
+}
+document.getElementById("q").addEventListener("keydown",e=>{
+ if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}
+});
+</script>
+</body>
+</html>
